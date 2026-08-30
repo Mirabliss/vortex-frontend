@@ -36,7 +36,12 @@ export const en = {
   "swap.quote.protocolFeeValue": "{percent}%",
   "swap.quote.rate": "Rate",
   "swap.quote.unavailable": "Live quote unavailable — showing an estimated rate.",
+  "swap.quote.noSolver": "No solver available for this pair right now.",
+  "swap.quote.highPriceImpactWarning": "High price impact above {threshold}% — review before swapping.",
   "swap.quote.staleWarning": "Quote is stale. Please wait for a refresh before submitting.",
+
+  "swap.amount.tooSmall": "Minimum swap amount is {min} {token}.",
+  "swap.amount.tooLarge": "Maximum swap amount is {max} {token}.",
 
   "swap.submit.connecting": "Connecting wallet…",
   "swap.submit.building": "Preparing swap…",

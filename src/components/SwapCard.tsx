@@ -15,6 +15,11 @@ import type { Quote, QuoteRequest } from "@/lib/types";
 export const DEFAULT_SLIPPAGE_PCT = 0.5;
 export const HIGH_PRICE_IMPACT_THRESHOLD_PCT = 3;
 
+/** Inclusive lower bound for any swap amount, regardless of token. */
+export const MIN_SWAP_AMOUNT = 0.01;
+/** Inclusive upper bound for any swap amount, regardless of token. */
+export const MAX_SWAP_AMOUNT = 1_000_000;
+
 const SUBMISSION_LABEL_KEY: Record<string, MessageKey> = {
   connecting: "swap.submit.connecting",
   building: "swap.submit.building",
@@ -41,6 +46,8 @@ export function SwapCard({
   const [srcAmount, setSrcAmount] = useState(initialAmount);
   const [showChainPicker, setShowChainPicker] = useState(false);
   const [showTokenPicker, setShowTokenPicker] = useState(false);
+  const [dstAddress, setDstAddress] = useState("");
+  const [slippagePct, setSlippagePct] = useState(String(DEFAULT_SLIPPAGE_PCT));
   const chainToggleRef = useRef<HTMLButtonElement>(null);
   const chainPickerRef = useRef<HTMLDivElement>(null);
 
@@ -77,15 +84,32 @@ export function SwapCard({
     }
   };
 
+  const srcAmountError: string | null = (() => {
+    if (!srcAmount) return null;
+    const n = parseFloat(srcAmount);
+    if (isNaN(n)) return null;
+    if (n < MIN_SWAP_AMOUNT)
+      return t("swap.amount.tooSmall", { min: MIN_SWAP_AMOUNT, token: srcToken.symbol });
+    if (n > MAX_SWAP_AMOUNT)
+      return t("swap.amount.tooLarge", { max: MAX_SWAP_AMOUNT.toLocaleString(), token: srcToken.symbol });
+    return null;
+  })();
+
   const debouncedAmount = useDebouncedValue(srcAmount, 500);
   const hasAmount = Boolean(debouncedAmount) && parseFloat(debouncedAmount) > 0;
-  const { quote: fetchedQuote, isLoading: quoteIsLoading, error: quoteError } = useQuote(
-    hasAmount && !previewQuote
+  const { quote: fetchedQuote, isLoading: quoteIsLoading, error: quoteError, quoteFetchedAt } = useQuote(
+    hasAmount && !previewQuote && !srcAmountError
       ? { srcChain, srcToken: srcToken.symbol, srcAmount: debouncedAmount, dstToken: dstToken.symbol }
       : null
   );
   const quote = previewQuote ?? fetchedQuote;
   const quoting = previewQuote ? false : quoteIsLoading;
+  const quoteErrorType = quoteError
+    ? (quoteError as { kind?: string })?.kind === "no-solver"
+      ? { kind: "no-solver" as const }
+      : { kind: "generic" as const }
+    : null;
+  const STALE_QUOTE_THRESHOLD_MS = 30_000;
 
   const dstAddressError = dstAddress && !isValidStellarPublicKey(dstAddress)
     ? t("swap.destination.invalidAddress")
@@ -108,7 +132,7 @@ export function SwapCard({
 
   const submission = useSwapSubmission();
   const isSubmitting = submission.status in SUBMISSION_LABEL_KEY;
-  const canSwap = Boolean(srcAmount) && parseFloat(srcAmount) > 0 && !quoting && !isSubmitting && !dstAddressError;
+  const canSwap = Boolean(srcAmount) && parseFloat(srcAmount) > 0 && !srcAmountError && !quoting && !isSubmitting && !dstAddressError;
 
   /** Truncate a raw amount string to at most `decimals` decimal places. */
   function truncateToDecimals(value: string, decimals: number): string {
@@ -142,21 +166,13 @@ export function SwapCard({
       return;
     }
 
-    submission.submit({ srcChain, srcToken: srcToken.symbol, srcAmount, dstToken: dstToken.symbol });
+    submission.submit({ srcChain, srcToken: srcToken.symbol, srcAmount, dstToken: dstToken.symbol, minOut });
   };
 
   // While the chain picker overlay is open, the main card sits behind it
   // (opacity-0, pointer-events-none) — keep its controls out of the tab
   // order too, or keyboard users tab through invisible fields.
   const hiddenTabIndex = showChainPicker ? -1 : undefined;
-
-  const chainPickerRef = useRef<HTMLDivElement>(null);
-  const chainToggleRef = useRef<HTMLButtonElement>(null);
-
-  const closeChainPicker = () => {
-    setShowChainPicker(false);
-    chainToggleRef.current?.focus();
-  };
 
   // Moves focus into the overlay when it opens, since its trigger becomes
   // aria-hidden/untabbable the moment the main card is hidden behind it.
@@ -252,6 +268,8 @@ export function SwapCard({
               value={srcAmount}
               onChange={e => handleAmountChange(e.target.value)}
               placeholder={t("swap.from.amountPlaceholder")}
+              aria-invalid={Boolean(srcAmountError)}
+              aria-describedby={srcAmountError ? "src-amount-error" : undefined}
               className="input-swap flex-1"
             />
             <button
@@ -298,6 +316,11 @@ export function SwapCard({
                 value: srcValueUSD.toLocaleString("en-US", { maximumFractionDigits: 2 }),
               })}
             </div>
+          )}
+          {srcAmountError && (
+            <p id="src-amount-error" role="alert" className="text-[11px] text-red-400">
+              {srcAmountError}
+            </p>
           )}
         </div>
 
@@ -378,6 +401,34 @@ export function SwapCard({
           />
           {dstAddressError && (
             <p id="dst-address-error" role="alert" className="text-[11px] text-red-400">{dstAddressError}</p>
+          )}
+        </div>
+
+        {/* Slippage tolerance + min out */}
+        <div className="bg-vx-surface/50 rounded-xl p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="eyebrow">{t("swap.slippage.label")}</span>
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="slippage" className="sr-only">{t("swap.slippage.inputLabel")}</label>
+              <input
+                id="slippage"
+                type="number"
+                tabIndex={hiddenTabIndex}
+                value={slippagePct}
+                onChange={e => setSlippagePct(e.target.value)}
+                min={0}
+                max={50}
+                step={0.1}
+                aria-label={t("swap.slippage.inputLabel")}
+                className="w-16 bg-vx-surface border border-vx-border rounded-md px-2 py-1 text-xs text-right text-vx-text focus:outline-none focus:border-vx-sage/50"
+              />
+              <span className="text-xs text-vx-muted">%</span>
+            </div>
+          </div>
+          {dstAmount > 0 && (
+            <div className="num text-xs text-vx-muted">
+              {t("swap.slippage.minOut", { amount: minOut, token: dstToken.symbol })}
+            </div>
           )}
         </div>
 

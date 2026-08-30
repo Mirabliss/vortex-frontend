@@ -36,7 +36,12 @@ export const es = {
   "swap.quote.protocolFeeValue": "{percent}%",
   "swap.quote.rate": "Tasa",
   "swap.quote.unavailable": "Cotización en tiempo real no disponible — mostrando tasa estimada.",
+  "swap.quote.noSolver": "No hay solver disponible para este par en este momento.",
   "swap.quote.highPriceImpactWarning": "Impacto de precio alto por encima de {threshold}% — revisa antes de intercambiar.",
+  "swap.quote.staleWarning": "La cotización está desactualizada. Espera la actualización antes de enviar.",
+
+  "swap.amount.tooSmall": "El monto mínimo de intercambio es {min} {token}.",
+  "swap.amount.tooLarge": "El monto máximo de intercambio es {max} {token}.",
 
   "swap.submit.connecting": "Conectando billetera…",
   "swap.submit.building": "Preparando swap…",
@@ -47,6 +52,10 @@ export const es = {
   "swap.submit.enterAmount": "Ingresa un monto",
   "swap.submit.cta": "Intercambiar {amount} {srcToken} → {dstToken}",
   "swap.submit.retryCta": "Reintentar: Intercambiar {amount} {srcToken} → {dstToken}",
+
+  "swap.destination.label": "Dirección de destino",
+  "swap.destination.placeholder": "G...",
+  "swap.destination.invalidAddress": "Introduce una dirección Stellar válida (comienza con G).",
 
   "swap.disclaimer": "El swap se liquida directamente en Stellar · Sin tokens envueltos · Protegido por bonos de solver",
 

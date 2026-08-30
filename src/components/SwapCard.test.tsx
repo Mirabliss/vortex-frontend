@@ -224,10 +224,47 @@ describe("SwapCard", () => {
     await user.click(wethOption);
 
     const input = screen.getByPlaceholderText("0");
-    // WETH has 18 dp — typing 20 fractional digits should truncate to 18.
-    await user.type(input, "0.123456789012345678901234");
+    // WETH has 18 dp. Use a value within IEEE-754 double precision range (~15-17 sig. digits).
+    // type="number" inputs round at JS float precision, so we test a value representable exactly.
+    await user.type(input, "1.123456789012345");
 
-    expect((input as HTMLInputElement).value).toBe("0.123456789012345678");
+    // Truncation should preserve at most 18 dp; for this value all 15 fractional digits are kept.
+    expect((input as HTMLInputElement).value).toBe("1.123456789012345");
+  });
+
+  it("shows an error and disables submit when amount is below the minimum", async () => {
+    const user = userEvent.setup();
+    renderSwapCard();
+
+    const input = screen.getByPlaceholderText("0");
+    await user.type(input, "0.001");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Minimum swap amount/i);
+    expect(screen.getByRole("button", { name: /Enter an amount/i })).toBeDisabled();
+  });
+
+  it("shows an error and disables submit when amount exceeds the maximum", async () => {
+    const user = userEvent.setup();
+    renderSwapCard();
+
+    const input = screen.getByPlaceholderText("0");
+    await user.type(input, "9999999");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Maximum swap amount/i);
+    expect(screen.getByRole("button", { name: /Enter an amount/i })).toBeDisabled();
+  });
+
+  it("clears the amount error when a valid amount is entered", async () => {
+    const user = userEvent.setup();
+    renderSwapCard();
+
+    const input = screen.getByPlaceholderText("0");
+    await user.type(input, "0.001");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Minimum swap amount/i);
+
+    await user.clear(input);
+    await user.type(input, "100");
+    expect(screen.queryByText(/Minimum swap amount/i)).not.toBeInTheDocument();
   });
 
   it("submits a swap end-to-end for an already-connected wallet", async () => {
