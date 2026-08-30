@@ -34,7 +34,13 @@ export default function IntentDetailPage({ params }: { params: { id: string } })
 
   return (
     <div className="min-h-screen">
-      <Nav variant="breadcrumb" label={`Intent ${params.id.slice(0, 8)}`} />
+      <Nav
+        variant="breadcrumb"
+        segments={[
+          { label: "Explore", href: "/explore" },
+          { label: `Intent ${params.id.slice(0, 8)}` },
+        ]}
+      />
 
       <main id="main-content" className="max-w-3xl mx-auto px-5 py-12">
         <Link href="/explore" className="text-xs text-vx-sage hover:underline mb-6 inline-block">

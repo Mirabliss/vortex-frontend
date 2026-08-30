@@ -14,11 +14,16 @@ export function ConnectWalletButton({ compact = false }: { compact?: boolean }) 
   const { address, isConnected, isConnecting, error, networkMismatch, notInstalled, connect, disconnect } =
     useWalletStore();
 
+  const { t } = useTranslation();
+
+  // Human-readable error shown as a tooltip on the button
+  const displayError = error ?? null;
+
   const handleConnect = async () => {
     await connect();
     const { error: latestError, errorKey: latestErrorKey } = useWalletStore.getState();
     if (latestError) {
-      useToastStore.getState().addToast(latestErrorKey ? t(latestErrorKey) : latestError, "error");
+      useToastStore.getState().addToast(latestErrorKey ? t(latestErrorKey as Parameters<typeof t>[0]) : latestError, "error");
     }
   };
 

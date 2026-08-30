@@ -7,22 +7,67 @@ import { VortexLogo } from "./VortexLogo";
 import { ConnectWalletButton } from "./ConnectWalletButton";
 import { SettingsPanel } from "./SettingsPanel";
 import { getMessage } from "@/lib/i18n-legacy";
-import { useLocale, useSetLocale } from "@/lib/i18n/I18nProvider";
-import { LOCALES, type Locale } from "@/lib/i18n";
 import { useWalletStore } from "@/store/wallet";
 
-type NavProps = { variant: "home" } | { variant: "breadcrumb"; label: string };
+// ── Types ────────────────────────────────────────────────────────────────────
+
+/** A single crumb in the breadcrumb trail.
+ *  - `href`  present → renders as a link
+ *  - `href`  absent  → renders as plain text (current page) */
+export type BreadcrumbSegment = {
+  label: string;
+  href?: string;
+};
+
+/**
+ * NavProps
+ *
+ * - `variant: "home"` — full navigation bar with links, mobile menu, etc.
+ * - `variant: "breadcrumb"` with a `label: string` — single-level shorthand
+ *   (backwards-compatible with the original API).
+ * - `variant: "breadcrumb"` with `segments: BreadcrumbSegment[]` — multi-level
+ *   trail rendered as `Vortex / Explore / Intent abc1234`.
+ */
+export type NavProps =
+  | { variant: "home" }
+  | { variant: "breadcrumb"; label: string; segments?: never }
+  | { variant: "breadcrumb"; segments: BreadcrumbSegment[]; label?: never };
+
+// ── Constants ────────────────────────────────────────────────────────────────
 
 const NAV_LINKS = [
   { href: "/explore", label: "explore" as const },
   { href: "/solve", label: "becomeSolver" as const },
 ];
 
+// ── Component ────────────────────────────────────────────────────────────────
+
 export function Nav(props: NavProps) {
   const maxWidth = props.variant === "home" ? "max-w-6xl" : "max-w-5xl";
   const [mobileOpen, setMobileOpen] = useState(false);
   const isConnected = useWalletStore((s) => s.isConnected);
   const pathname = usePathname();
+
+  // Refs for mobile menu focus management
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const closeMobileMenu = () => {
+    setMobileOpen(false);
+    toggleRef.current?.focus();
+  };
+
+  // Trap / release focus when mobile menu opens or closes
+  useEffect(() => {
+    if (!mobileOpen) return;
+    panelRef.current?.querySelector<HTMLElement>("a, button")?.focus();
+  }, [mobileOpen]);
+
+  // Build the breadcrumb segments from whichever prop shape was used
+  const breadcrumbSegments: BreadcrumbSegment[] | null =
+    props.variant === "breadcrumb"
+      ? props.segments ?? [{ label: props.label! }]
+      : null;
 
   return (
     <nav className="sticky top-0 z-50 border-b border-vx-border bg-vx-ink/80 backdrop-blur-md">
@@ -40,7 +85,10 @@ export function Nav(props: NavProps) {
                 </Link>
               ))}
               {isConnected && (
-                <Link href="/my-intents" className={`transition-colors ${pathname === "/my-intents" ? "text-vx-text" : "hover:text-vx-text active:text-vx-sage"}`}>
+                <Link
+                  href="/my-intents"
+                  className={`transition-colors ${pathname === "/my-intents" ? "text-vx-text" : "hover:text-vx-text active:text-vx-sage"}`}
+                >
                   My Intents
                 </Link>
               )}
@@ -50,41 +98,46 @@ export function Nav(props: NavProps) {
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-6">
-            <Link href="/" className="flex items-center gap-2 transition-opacity active:opacity-80">
+          /* Breadcrumb trail: Vortex / [segment1] / [segment2] / … */
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 flex-wrap">
+            <Link href="/" className="flex items-center gap-1.5 transition-opacity active:opacity-80">
               <VortexLogo className="w-5 h-5 text-vx-sage" />
               <span className="font-semibold text-sm text-vx-text">{getMessage("nav.branding")}</span>
             </Link>
-            <span className="text-vx-dim">/</span>
-            <span className="text-sm text-vx-muted">{props.label}</span>
-          </div>
+
+            {breadcrumbSegments!.map((seg, i) => (
+              <span key={i} className="flex items-center gap-2">
+                <span className="text-vx-dim" aria-hidden="true">/</span>
+                {seg.href ? (
+                  <Link
+                    href={seg.href}
+                    className="text-sm text-vx-muted hover:text-vx-text transition-colors"
+                  >
+                    {seg.label}
+                  </Link>
+                ) : (
+                  <span
+                    className="text-sm text-vx-muted"
+                    aria-current={i === breadcrumbSegments!.length - 1 ? "page" : undefined}
+                  >
+                    {seg.label}
+                  </span>
+                )}
+              </span>
+            ))}
+          </nav>
         )}
 
+        {/* Right-hand controls */}
         <div className="flex items-center gap-2">
-          {/* Locale switcher */}
-          <label htmlFor="locale-switcher" className="sr-only">
-            Switch language
-          </label>
-          <select
-            id="locale-switcher"
-            value={locale}
-            onChange={(e) => setLocale(e.target.value as Locale)}
-            aria-label="Switch language"
-            className="bg-transparent border border-vx-border rounded-md px-2 py-1 text-xs
-                       text-vx-muted hover:text-vx-text hover:border-vx-sage/50 active:text-vx-sage transition-colors
-                       cursor-pointer focus:outline-none focus:ring-2 focus:ring-vx-sage/50"
-          >
-            {LOCALES.map((loc) => (
-              <option key={loc} value={loc} className="bg-vx-ink text-vx-text">
-                {LOCALE_LABELS[loc]}
-              </option>
-            ))}
-          </select>
+          <SettingsPanel />
 
           <ConnectWalletButton compact={props.variant === "breadcrumb"} />
+
           {props.variant === "home" && (
             <button
               ref={toggleRef}
+              type="button"
               onClick={() => (mobileOpen ? closeMobileMenu() : setMobileOpen(true))}
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? getMessage("nav.closeMenu") : getMessage("nav.openMenu")}
@@ -102,6 +155,7 @@ export function Nav(props: NavProps) {
         </div>
       </div>
 
+      {/* Mobile menu (home variant only) */}
       {props.variant === "home" && mobileOpen && (
         <div ref={panelRef} className="md:hidden border-t border-vx-border bg-vx-ink/95 backdrop-blur-md px-5 py-3 flex flex-col gap-1">
           {NAV_LINKS.map((link) => (

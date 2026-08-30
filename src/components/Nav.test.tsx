@@ -50,6 +50,88 @@ describe("Nav", () => {
     expect(screen.queryByLabelText("Open menu")).not.toBeInTheDocument();
   });
 
+  describe("multi-level breadcrumbs", () => {
+    it("renders all segment labels", () => {
+      renderNav({
+        variant: "breadcrumb",
+        segments: [
+          { label: "Explore", href: "/explore" },
+          { label: "Intent abc1234" },
+        ],
+      });
+      expect(screen.getByText("Explore")).toBeInTheDocument();
+      expect(screen.getByText("Intent abc1234")).toBeInTheDocument();
+    });
+
+    it("renders intermediate segments as links when href is provided", () => {
+      renderNav({
+        variant: "breadcrumb",
+        segments: [
+          { label: "Explore", href: "/explore" },
+          { label: "Intent abc1234" },
+        ],
+      });
+      const exploreLink = screen.getByRole("link", { name: "Explore" });
+      expect(exploreLink).toHaveAttribute("href", "/explore");
+    });
+
+    it("renders the last segment without a link when no href", () => {
+      renderNav({
+        variant: "breadcrumb",
+        segments: [
+          { label: "Solve", href: "/solve" },
+          { label: "Solver GABC1234" },
+        ],
+      });
+      // The last segment should NOT be a link
+      expect(screen.queryByRole("link", { name: "Solver GABC1234" })).not.toBeInTheDocument();
+      expect(screen.getByText("Solver GABC1234")).toBeInTheDocument();
+    });
+
+    it("marks the last non-link segment with aria-current=page", () => {
+      renderNav({
+        variant: "breadcrumb",
+        segments: [
+          { label: "Explore", href: "/explore" },
+          { label: "Intent abc1234" },
+        ],
+      });
+      expect(screen.getByText("Intent abc1234")).toHaveAttribute("aria-current", "page");
+    });
+
+    it("renders separator slashes between segments", () => {
+      renderNav({
+        variant: "breadcrumb",
+        segments: [
+          { label: "Explore", href: "/explore" },
+          { label: "Intent abc1234" },
+        ],
+      });
+      // Each separator is aria-hidden
+      const separators = screen.getAllByText("/").filter(el => el.getAttribute("aria-hidden") === "true");
+      expect(separators.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it("supports a single-segment breadcrumb via the legacy label prop", () => {
+      renderNav({ variant: "breadcrumb", label: "Intent Detail" });
+      expect(screen.getByText("Intent Detail")).toBeInTheDocument();
+    });
+
+    it("renders 3-level breadcrumbs correctly", () => {
+      renderNav({
+        variant: "breadcrumb",
+        segments: [
+          { label: "Explore", href: "/explore" },
+          { label: "Chain: Ethereum", href: "/explore?chain=ethereum" },
+          { label: "Intent xyz5678" },
+        ],
+      });
+      expect(screen.getByRole("link", { name: "Explore" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Chain: Ethereum" })).toBeInTheDocument();
+      expect(screen.getByText("Intent xyz5678")).toBeInTheDocument();
+    });
+  });
+
   describe("settings panel", () => {
     it("opens the preferences panel from the nav", async () => {
       const user = userEvent.setup();

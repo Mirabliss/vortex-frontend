@@ -28,7 +28,13 @@ export default function SolverDetailPage({ params }: { params: { address: string
 
   return (
     <div className="min-h-screen">
-      <Nav variant="breadcrumb" label={`Solver ${params.address.slice(0, 8)}`} />
+      <Nav
+        variant="breadcrumb"
+        segments={[
+          { label: "Solve", href: "/solve" },
+          { label: `Solver ${params.address.slice(0, 8)}` },
+        ]}
+      />
 
       <main id="main-content" className="max-w-3xl mx-auto px-3 sm:px-5 py-8 sm:py-12">
         <Link
